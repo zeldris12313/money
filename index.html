@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="zh-HK" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="每月消費" />
+  <meta name="theme-color" content="#0b0d12" />
+  <title>每月消費記錄器</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', '"PingFang HK"', '"Noto Sans TC"', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            surface: {
+              950: '#0b0d12',
+              900: '#12151e',
+              800: '#1a1e2a',
+              700: '#242938'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #0b0d12;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    .safe-top {
+      padding-top: max(1rem, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(2rem, env(safe-area-inset-bottom));
+    }
+    .modal-backdrop {
+      background: rgba(5, 7, 11, 0.78);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-surface-950 text-slate-100 font-sans antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+  <div id="app" class="max-w-xl mx-auto px-4 safe-top safe-bottom">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 -mx-4 px-4 py-3.5 bg-surface-950/90 backdrop-blur-md border-b border-slate-800/70 flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <h1 class="text-lg font-semibold tracking-tight text-white truncate">每月消費記錄</h1>
+        <div class="flex items-center gap-1.5 mt-0.5">
+          <span id="syncDot" class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="syncStatusText" class="text-xs text-slate-400 truncate">已自動儲存</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnOpenManage" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 active:scale-[0.98] border border-slate-700/70 text-xs font-medium text-slate-200 transition">
+          <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+          </svg>
+          <span>項目管理</span>
+        </button>
+
+        <button id="btnOpenBackup" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 active:scale-[0.98] border border-slate-700/70 text-xs font-medium text-slate-200 transition" title="GitHub Gist 雲端防遺失備份">
+          <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z" />
+          </svg>
+          <span>雲端備份</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Action Bar -->
+    <div class="mt-4 mb-4 flex items-center justify-between gap-2">
+      <button id="btnAddNextMonth" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-sm font-semibold text-white shadow-lg shadow-indigo-950/50 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
+        <span id="btnAddNextMonthLabel">新增下個月</span>
+      </button>
+
+      <button id="btnOpenPickMonth" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-3 rounded-2xl bg-surface-900 hover:bg-surface-800 active:scale-[0.99] border border-slate-800 text-xs font-medium text-slate-300 transition" title="自選月份">
+        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+        </svg>
+        <span>自選月份</span>
+      </button>
+    </div>
+
+    <!-- Months List -->
+    <main id="monthsContainer" class="space-y-3.5"></main>
+  </div>
+
+  <!-- Modal: Manage Items (Cards & Utilities) -->
+  <div id="manageModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-lg max-h-[88vh] bg-surface-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-white">項目管理與週期設定</h2>
+          <p class="text-xs text-slate-400 mt-0.5">管理信用卡截數日、水電鎖定週期或增減固定項目</p>
+        </div>
+        <button data-close-modal="manageModal" type="button" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-surface-800 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto px-5 py-4 space-y-6">
+        <!-- Credit Cards Section -->
+        <section>
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-indigo-300">信用卡（每月顯示）</h3>
+            <span class="text-[11px] text-slate-500">截數日僅供備忘，不影響計算</span>
+          </div>
+          <div id="manageCardsList" class="space-y-2.5"></div>
+          <form id="addCardForm" class="mt-3 flex flex-wrap sm:flex-nowrap gap-2">
+            <input id="newCardName" type="text" placeholder="新信用卡名稱（如 EarnMORE）" class="flex-1 min-w-[140px] px-3 py-2.5 rounded-xl bg-surface-950 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" required />
+            <input id="newCardDay" type="number" min="1" max="31" inputmode="numeric" placeholder="截數日" class="w-24 px-3 py-2.5 rounded-xl bg-surface-950 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-medium text-white shrink-0 transition">+ 新增</button>
+          </form>
+        </section>
+
+        <!-- Utilities / Government Section -->
+        <section class="pt-4 border-t border-slate-800/80">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-300">政府／水電固定開支</h3>
+            <span class="text-[11px] text-slate-500">非應交月份將自動隱藏</span>
+          </div>
+          <div id="manageUtilitiesList" class="space-y-2.5"></div>
+          <form id="addUtilityForm" class="mt-3 p-3 rounded-2xl bg-surface-950/70 border border-slate-800 space-y-2.5">
+            <div class="flex gap-2">
+              <input id="newUtilName" type="text" placeholder="新固定項目（如 煤氣、差餉、寬頻）" class="flex-1 px-3 py-2 rounded-xl bg-surface-900 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" required />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">手動鎖定週期（每幾個月交一次）</label>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs text-slate-400">每</span>
+                  <input id="newUtilCycle" type="number" min="1" max="24" value="1" inputmode="numeric" class="w-full px-2.5 py-2 rounded-xl bg-surface-900 border border-slate-700/80 text-sm text-white text-center focus:outline-none focus:border-emerald-500" required />
+                  <span class="text-xs text-slate-400 shrink-0">個月</span>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">起始／對上一次應交月份</label>
+                <input id="newUtilStart" type="month" class="w-full px-2.5 py-2 rounded-xl bg-surface-900 border border-slate-700/80 text-sm text-white focus:outline-none focus:border-emerald-500" required />
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-medium text-white transition">+ 新增固定開支</button>
+          </form>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add Custom Month -->
+  <div id="pickMonthModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-surface-900 border border-slate-800 rounded-3xl shadow-2xl p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-semibold text-white">新增指定月份</h2>
+        <button data-close-modal="pickMonthModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-surface-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="pickMonthForm" class="space-y-4">
+        <div>
+          <label for="pickMonthInput" class="block text-xs text-slate-400 mb-1.5">選擇年份與月份</label>
+          <input id="pickMonthInput" type="month" class="w-full px-3.5 py-3 rounded-xl bg-surface-950 border border-slate-700 text-base text-white focus:outline-none focus:border-indigo-500" required />
+        </div>
+        <div class="flex gap-2">
+          <button data-close-modal="pickMonthModal" type="button" class="flex-1 py-2.5 rounded-xl bg-surface-800 hover:bg-surface-700 text-sm text-slate-300 transition">取消</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition">確認新增</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: GitHub Gist Anti-Loss Backup -->
+  <div id="backupModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md bg-surface-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-white">GitHub Gist 防遺失自動備份</h2>
+          <p class="text-xs text-slate-400 mt-0.5">只需設定一次，每次入數自動靜默備份去你私人 Gist</p>
+        </div>
+        <button data-close-modal="backupModal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-surface-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="backupConnectedBox" class="hidden p-3.5 rounded-2xl bg-emerald-950/40 border border-emerald-800/60 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-emerald-300">已啟用自動雲端備份</span>
+          <span id="backupLastTime" class="text-[11px] text-emerald-400/80"></span>
+        </div>
+        <p class="text-xs text-slate-300 leading-relaxed">所有紀錄除咗即時存喺本機，每次改動都會自動同步到你嘅私人 GitHub Gist，就算清除 Safari 資料都唔會遺失。</p>
+        <div class="flex gap-2 pt-1">
+          <button id="btnManualSyncNow" type="button" class="flex-1 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-600/40 text-xs font-medium text-emerald-200 transition">立即同步一次</button>
+          <button id="btnDisconnectGist" type="button" class="px-3.5 py-2 rounded-xl bg-surface-800 hover:bg-rose-950/60 border border-slate-700 hover:border-rose-800/60 text-xs font-medium text-slate-300 hover:text-rose-300 transition">解除連結</button>
+        </div>
+      </div>
+
+      <form id="backupForm" class="space-y-3">
+        <div class="p-3 rounded-2xl bg-surface-950/80 border border-slate-800 text-xs text-slate-300 space-y-1.5 leading-relaxed">
+          <p class="font-medium text-slate-200">點樣取得 Token（30 秒搞掂）：</p>
+          <p>1. 登入 GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)</p>
+          <p>2. 撳「Generate new token」，只勾選 <code class="px-1.5 py-0.5 rounded bg-surface-800 text-indigo-300">gist</code> 權限即可</p>
+          <p>3. 複製條 Token 貼落下面，以後唔使再搞，換機貼返同一條就可以還原</p>
+        </div>
+
+        <div>
+          <label for="githubTokenInput" class="block text-xs text-slate-400 mb-1.5">GitHub Personal Access Token (gist)</label>
+          <input id="githubTokenInput" type="password" autocomplete="off" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl bg-surface-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" required />
+        </div>
+
+        <p id="backupErrorMsg" class="hidden text-xs text-rose-400"></p>
+
+        <button id="btnSaveToken" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition">連結並啟用自動備份</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Delete -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-surface-900 border border-slate-800 rounded-3xl shadow-2xl p-5 space-y-4">
+      <div>
+        <h2 id="confirmTitle" class="text-base font-semibold text-white">確認刪除</h2>
+        <p id="confirmMessage" class="text-xs text-slate-400 mt-1.5 leading-relaxed"></p>
+      </div>
+      <div class="flex gap-2">
+        <button id="btnConfirmCancel" type="button" class="flex-1 py-2.5 rounded-xl bg-surface-800 hover:bg-surface-700 text-sm text-slate-300 transition">取消</button>
+        <button id="btnConfirmOk" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white transition">確認刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-2 transition-all duration-200 px-4 py-2.5 rounded-full bg-surface-800 border border-slate-700 shadow-xl text-xs font-medium text-slate-100 whitespace-nowrap"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'hk_monthly_expense_tracker_v1';
+      const GIST_CONFIG_KEY = 'hk_monthly_expense_gist_cfg_v1';
+      const GIST_FILENAME = 'hk_monthly_expense_tracker_data.json';
+
+      let toastTimer = null;
+      let syncDebounceTimer = null;
+      let pendingConfirmAction = null;
+
+      function getCurrentMonthKey() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        return `${y}-${m}`;
+      }
+
+      function parseMonthIndex(monthKey) {
+        const [y, m] = monthKey.split('-').map(Number);
+        return y * 12 + (m - 1);
+      }
+
+      function indexToMonthKey(idx) {
+        const y = Math.floor(idx / 12);
+        const m = (idx % 12) + 1;
+        return `${y}-${String(m).padStart(2, '0')}`;
+      }
+
+      function formatMonthLabel(monthKey) {
+        const [y, m] = monthKey.split('-');
+        return `${y}年${parseInt(m, 10)}月`;
+      }
+
+      function formatCurrency(num) {
+        const safe = Number.isFinite(num) ? num : 0;
+        const hasDecimals = Math.abs(safe - Math.round(safe)) > 0.001;
+        return 'HK$ ' + safe.toLocaleString('en-HK', {
+          minimumFractionDigits: hasDecimals ? 2 : 0,
+          maximumFractionDigits: 2
+        });
+      }
+
+      function uid(prefix) {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function createDefaultState() {
+        const currentMonth = getCurrentMonthKey();
+        return {
+          version: 1,
+          updatedAt: Date.now(),
+          templates: [
+            { id: 'card_mmpower', name: 'MMpower', type: 'card', billingDay: '', cycleMonths: 1, startMonth: currentMonth },
+            { id: 'card_wakuwaku', name: 'Wakuwaku', type: 'card', billingDay: '', cycleMonths: 1, startMonth: currentMonth },
+            { id: 'card_purple', name: 'Purple', type: 'card', billingDay: '', cycleMonths: 1, startMonth: currentMonth },
+            { id: 'card_red', name: 'Red', type: 'card', billingDay: '', cycleMonths: 1, startMonth: currentMonth },
+            { id: 'util_water', name: '水費', type: 'utility', billingDay: '', cycleMonths: 4, startMonth: currentMonth },
+            { id: 'util_electric', name: '電費', type: 'utility', billingDay: '', cycleMonths: 2, startMonth: currentMonth }
+          ],
+          months: {
+            [currentMonth]: {
+              amounts: {},
+              extras: [],
+              hiddenTemplateIds: [],
+              collapsed: false
+            }
+          }
+        };
+      }
+
+      function safeReadStorage(key) {
+        try {
+          const raw = window.localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : null;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function safeWriteStorage(key, value) {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(value));
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function safeRemoveStorage(key) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch (err) {
+          // ignore
+        }
+      }
+
+      let state = safeReadStorage(STORAGE_KEY) || createDefaultState();
+      if (!state.templates || !Array.isArray(state.templates)) {
+        state = createDefaultState();
+      }
+      if (!state.months || Object.keys(state.months).length === 0) {
+        const cm = getCurrentMonthKey();
+        state.months = {
+          [cm]: { amounts: {}, extras: [], hiddenTemplateIds: [], collapsed: false }
+        };
+      }
+
+      let gistConfig = safeReadStorage(GIST_CONFIG_KEY) || { token: '', gistId: '', lastSyncedAt: null };
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('opacity-0', 'translate-y-2');
+        el.classList.add('opacity-100', 'translate-y-0');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('opacity-100', 'translate-y-0');
+          el.classList.add('opacity-0', 'translate-y-2');
+        }, 2200);
+      }
+
+      function setSyncUI(status, text) {
+        const dot = document.getElementById('syncDot');
+        const label = document.getElementById('syncStatusText');
+        label.textContent = text;
+        dot.className = 'inline-block w-2 h-2 rounded-full';
+        if (status === 'synced') {
+          dot.classList.add('bg-emerald-400');
+        } else if (status === 'syncing') {
+          dot.classList.add('bg-amber-400', 'animate-pulse');
+        } else if (status === 'error') {
+          dot.classList.add('bg-rose-400');
+        } else {
+          dot.classList.add('bg-slate-400');
+        }
+      }
+
+      function saveState(triggerCloud = true) {
+        state.updatedAt = Date.now();
+        safeWriteStorage(STORAGE_KEY, state);
+        if (gistConfig.token) {
+          if (triggerCloud) {
+            setSyncUI('syncing', '正在自動備份至 GitHub...');
+            if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+            syncDebounceTimer = setTimeout(() => {
+              pushToGist(false);
+            }, 1400);
+          }
+        } else {
+          setSyncUI('synced', '已自動儲存於本機');
+        }
+      }
+
+      function isTemplateDueInMonth(tpl, monthKey) {
+        if (tpl.type === 'card') return true;
+        const cycle = Math.max(1, parseInt(tpl.cycleMonths, 10) || 1);
+        if (cycle === 1) return true;
+        const startKey = tpl.startMonth || getCurrentMonthKey();
+        const diff = parseMonthIndex(monthKey) - parseMonthIndex(startKey);
+        return diff >= 0 && diff % cycle === 0;
+      }
+
+      function getNextDueMonthLabel(tpl) {
+        const cycle = Math.max(1, parseInt(tpl.cycleMonths, 10) || 1);
+        if (cycle === 1) return '每月';
+        const startKey = tpl.startMonth || getCurrentMonthKey();
+        const curIdx = parseMonthIndex(getCurrentMonthKey());
+        const startIdx = parseMonthIndex(startKey);
+        if (curIdx <= startIdx) return formatMonthLabel(startKey);
+        const steps = Math.ceil((curIdx - startIdx) / cycle);
+        return formatMonthLabel(indexToMonthKey(startIdx + steps * cycle));
+      }
+
+      function getSortedMonthKeys() {
+        return Object.keys(state.months).sort((a, b) => parseMonthIndex(b) - parseMonthIndex(a));
+      }
+
+      function getNextMonthKey() {
+        const keys = getSortedMonthKeys();
+        if (keys.length === 0) return getCurrentMonthKey();
+        return indexToMonthKey(parseMonthIndex(keys[0]) + 1);
+      }
+
+      function getMonthVisibleTemplates(monthKey) {
+        const mData = state.months[monthKey];
+        const hiddenSet = new Set(mData.hiddenTemplateIds || []);
+        return state.templates.filter(tpl => isTemplateDueInMonth(tpl, monthKey) && !hiddenSet.has(tpl.id));
+      }
+
+      function computeMonthTotal(monthKey) {
+        const mData = state.months[monthKey];
+        if (!mData) return 0;
+        let total = 0;
+        const visibleTemplates = getMonthVisibleTemplates(monthKey);
+        for (const tpl of visibleTemplates) {
+          const val = parseFloat(mData.amounts[tpl.id]);
+          if (Number.isFinite(val) && val > 0) total += val;
+        }
+        for (const ex of (mData.extras || [])) {
+          const val = parseFloat(ex.amount);
+          if (Number.isFinite(val) && val > 0) total += val;
+        }
+        return total;
+      }
+
+      function collapseOlderMonths(newerMonthKey) {
+        const newerIdx = parseMonthIndex(newerMonthKey);
+        let changed = false;
+        for (const k of Object.keys(state.months)) {
+          if (parseMonthIndex(k) < newerIdx && !state.months[k].collapsed) {
+            state.months[k].collapsed = true;
+            changed = true;
+          }
+        }
+        return changed;
+      }
+
+      function addMonth(monthKey) {
+        if (!monthKey) return;
+        if (state.months[monthKey]) {
+          state.months[monthKey].collapsed = false;
+          collapseOlderMonths(monthKey);
+          saveState();
+          render();
+          showToast(`已切換至 ${formatMonthLabel(monthKey)}`);
+          return;
+        }
+        state.months[monthKey] = {
+          amounts: {},
+          extras: [],
+          hiddenTemplateIds: [],
+          collapsed: false
+        };
+        collapseOlderMonths(monthKey);
+        saveState();
+        render();
+        showToast(`已新增 ${formatMonthLabel(monthKey)}，上月已自動摺疊`);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function render() {
+        const nextKey = getNextMonthKey();
+        document.getElementById('btnAddNextMonthLabel').textContent = `新增 ${formatMonthLabel(nextKey)}`;
+
+        const container = document.getElementById('monthsContainer');
+        const keys = getSortedMonthKeys();
+
+        if (keys.length === 0) {
+          container.innerHTML = `<div class="p-8 rounded-3xl bg-surface-900 border border-slate-800 text-center text-sm text-slate-400">未有月份紀錄，請按上方按鈕新增月份。</div>`;
+          return;
+        }
+
+        container.innerHTML = keys.map((monthKey) => {
+          const mData = state.months[monthKey];
+          const total = computeMonthTotal(monthKey);
+          const isCollapsed = !!mData.collapsed;
+          const visibleTemplates = getMonthVisibleTemplates(monthKey);
+          const cards = visibleTemplates.filter(t => t.type === 'card');
+          const utilities = visibleTemplates.filter(t => t.type === 'utility');
+          const extras = mData.extras || [];
+          const hiddenCount = (mData.hiddenTemplateIds || []).length;
+
+          if (isCollapsed) {
+            return `
+              <section data-month="${monthKey}" class="rounded-2xl bg-surface-900/80 hover:bg-surface-900 border border-slate-800/80 transition overflow-hidden">
+                <button type="button" data-action="toggle-month" data-month="${monthKey}" class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                    </svg>
+                    <span class="text-sm font-semibold text-slate-200">${formatMonthLabel(monthKey)}</span>
+                  </div>
+                  <span data-month-total="${monthKey}" class="font-mono text-base font-semibold text-white tracking-tight">${formatCurrency(total)}</span>
+                </button>
+              </section>
+            `;
+          }
+
+          const renderCardRow = (tpl) => {
+            const rawVal = mData.amounts[tpl.id] !== undefined ? mData.amounts[tpl.id] : '';
+            const dayBadge = tpl.billingDay
+              ? `<span class="text-[11px] px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/20">截數 ${escapeHtml(tpl.billingDay)} 號</span>`
+              : `<button type="button" data-action="open-manage" class="text-[11px] text-slate-500 hover:text-slate-300 transition">+ 截數日</button>`;
+            return `
+              <div class="flex items-center justify-between gap-2.5 py-2.5 border-b border-slate-800/60 last:border-b-0">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-sm font-medium text-slate-100 truncate">${escapeHtml(tpl.name)}</span>
+                    ${dayBadge}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <div class="relative flex items-center">
+                    <span class="absolute left-2.5 text-xs text-slate-500 pointer-events-none">$</span>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      inputmode="decimal"
+                      placeholder="0"
+                      value="${escapeHtml(rawVal)}"
+                      data-input="template-amount"
+                      data-month="${monthKey}"
+                      data-tpl-id="${tpl.id}"
+                      class="w-28 sm:w-32 pl-6 pr-2.5 py-2 rounded-xl bg-surface-950 border border-slate-700/80 focus:border-indigo-500 text-right font-mono text-sm text-white placeholder-slate-600 focus:outline-none transition"
+                    />
+                  </div>
+                  <button type="button" data-action="hide-month-template" data-month="${monthKey}" data-tpl-id="${tpl.id}" class="p-1.5 rounded-lg text-slate-600 hover:text-rose-400 hover:bg-surface-800 transition" title="本月暫時移除此項">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `;
+          };
+
+          const renderUtilityRow = (tpl) => {
+            const rawVal = mData.amounts[tpl.id] !== undefined ? mData.amounts[tpl.id] : '';
+            const cycleText = (parseInt(tpl.cycleMonths, 10) || 1) > 1
+              ? `每 ${tpl.cycleMonths} 個月`
+              : '每月';
+            return `
+              <div class="flex items-center justify-between gap-2.5 py-2.5 border-b border-slate-800/60 last:border-b-0">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-sm font-medium text-slate-100 truncate">${escapeHtml(tpl.name)}</span>
+                    <span class="text-[11px] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/20">${cycleText}</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <div class="relative flex items-center">
+                    <span class="absolute left-2.5 text-xs text-slate-500 pointer-events-none">$</span>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      inputmode="decimal"
+                      placeholder="0"
+                      value="${escapeHtml(rawVal)}"
+                      data-input="template-amount"
+                      data-month="${monthKey}"
+                      data-tpl-id="${tpl.id}"
+                      class="w-28 sm:w-32 pl-6 pr-2.5 py-2 rounded-xl bg-surface-950 border border-slate-700/80 focus:border-emerald-500 text-right font-mono text-sm text-white placeholder-slate-600 focus:outline-none transition"
+                    />
+                  </div>
+                  <button type="button" data-action="hide-month-template" data-month="${monthKey}" data-tpl-id="${tpl.id}" class="p-1.5 rounded-lg text-slate-600 hover:text-rose-400 hover:bg-surface-800 transition" title="本月暫時移除此項">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `;
+          };
+
+          const renderExtraRow = (ex) => `
+            <div class="flex items-center justify-between gap-2 py-2 border-b border-slate-800/60 last:border-b-0">
+              <input
+                type="text"
+                value="${escapeHtml(ex.name)}"
+                placeholder="項目名稱"
+                data-input="extra-name"
+                data-month="${monthKey}"
+                data-extra-id="${ex.id}"
+                class="min-w-0 flex-1 px-2.5 py-1.5 rounded-lg bg-transparent hover:bg-surface-950/60 focus:bg-surface-950 border border-transparent focus:border-slate-700 text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
+              />
+              <div class="flex items-center gap-1.5 shrink-0">
+                <div class="relative flex items-center">
+                  <span class="absolute left-2.5 text-xs text-slate-500 pointer-events-none">$</span>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    inputmode="decimal"
+                    placeholder="0"
+                    value="${escapeHtml(ex.amount !== undefined ? ex.amount : '')}"
+                    data-input="extra-amount"
+                    data-month="${monthKey}"
+                    data-extra-id="${ex.id}"
+                    class="w-28 sm:w-32 pl-6 pr-2.5 py-2 rounded-xl bg-surface-950 border border-slate-700/80 focus:border-amber-500 text-right font-mono text-sm text-white placeholder-slate-600 focus:outline-none transition"
+                  />
+                </div>
+                <button type="button" data-action="remove-extra" data-month="${monthKey}" data-extra-id="${ex.id}" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-surface-800 transition" title="刪除此項目">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `;
+
+          return `
+            <section data-month="${monthKey}" class="rounded-3xl bg-surface-900 border border-slate-800 shadow-xl overflow-hidden">
+              <!-- Month Header -->
+              <div class="px-4 py-4 bg-gradient-to-r from-surface-900 via-surface-900 to-indigo-950/30 border-b border-slate-800/90 flex items-center justify-between gap-2">
+                <button type="button" data-action="toggle-month" data-month="${monthKey}" class="flex items-center gap-2 text-left group">
+                  <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                  </svg>
+                  <span class="text-base font-bold text-white group-hover:text-indigo-200 transition">${formatMonthLabel(monthKey)}</span>
+                </button>
+                <div class="text-right">
+                  <div class="text-[10px] uppercase tracking-wider text-slate-400">本月總消費</div>
+                  <div data-month-total="${monthKey}" class="font-mono text-xl font-bold text-white tracking-tight">${formatCurrency(total)}</div>
+                </div>
+              </div>
+
+              <!-- Body -->
+              <div class="px-4 py-3 space-y-4">
+                ${cards.length > 0 ? `
+                  <div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">信用卡</div>
+                    <div>${cards.map(renderCardRow).join('')}</div>
+                  </div>
+                ` : ''}
+
+                ${utilities.length > 0 ? `
+                  <div class="pt-1">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400/90 mb-1">政府／水電開支</div>
+                    <div>${utilities.map(renderUtilityRow).join('')}</div>
+                  </div>
+                ` : ''}
+
+                <div class="pt-1">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-300/90">其他本月開支</span>
+                  </div>
+                  ${extras.length > 0 ? `<div class="mb-2">${extras.map(renderExtraRow).join('')}</div>` : ''}
+                  <form data-form="add-extra" data-month="${monthKey}" class="flex gap-2 mt-1.5">
+                    <input type="text" name="extraName" placeholder="輸入其他項目名稱..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-surface-950 border border-slate-800 focus:border-amber-500/80 text-xs text-white placeholder-slate-500 focus:outline-none" required />
+                    <button type="submit" class="px-3.5 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700/80 text-xs font-medium text-slate-200 shrink-0 transition">+ 加入</button>
+                  </form>
+                </div>
+
+                <!-- Footer Tools -->
+                <div class="pt-3 border-t border-slate-800/70 flex items-center justify-between gap-2 text-xs">
+                  <div class="flex items-center gap-3">
+                    ${hiddenCount > 0 ? `
+                      <button type="button" data-action="restore-hidden" data-month="${monthKey}" class="text-indigo-400 hover:text-indigo-300 transition">還原本月隱藏項目 (${hiddenCount})</button>
+                    ` : `<span class="text-slate-600">自動計算總數</span>`}
+                  </div>
+                  ${keys.length > 1 ? `
+                    <button type="button" data-action="delete-month" data-month="${monthKey}" class="text-slate-500 hover:text-rose-400 transition">刪除月份</button>
+                  ` : ''}
+                </div>
+              </div>
+            </section>
+          `;
+        }).join('');
+      }
+
+      function renderManageModal() {
+        const cardsEl = document.getElementById('manageCardsList');
+        const utilsEl = document.getElementById('manageUtilitiesList');
+        const cards = state.templates.filter(t => t.type === 'card');
+        const utils = state.templates.filter(t => t.type === 'utility');
+
+        cardsEl.innerHTML = cards.length === 0
+          ? `<p class="text-xs text-slate-500 py-2">暫無信用卡項目</p>`
+          : cards.map(c => `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-surface-950/70 border border-slate-800">
+              <span class="text-sm font-medium text-slate-100 truncate flex-1">${escapeHtml(c.name)}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-[11px] text-slate-400">截數</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="31"
+                  inputmode="numeric"
+                  placeholder="-"
+                  value="${escapeHtml(c.billingDay || '')}"
+                  data-manage-input="card-day"
+                  data-tpl-id="${c.id}"
+                  class="w-14 px-2 py-1 rounded-lg bg-surface-900 border border-slate-700 text-xs text-center text-white focus:outline-none focus:border-indigo-500"
+                />
+                <span class="text-[11px] text-slate-400">號</span>
+                <button type="button" data-manage-action="delete-tpl" data-tpl-id="${c.id}" class="ml-1 p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-surface-800 transition" title="刪除項目">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `).join('');
+
+        utilsEl.innerHTML = utils.length === 0
+          ? `<p class="text-xs text-slate-500 py-2">暫無固定開支項目</p>`
+          : utils.map(u => `
+            <div class="p-3 rounded-xl bg-surface-950/70 border border-slate-800 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="text-sm font-medium text-slate-100">${escapeHtml(u.name)}</span>
+                  <span class="ml-2 text-[11px] text-emerald-400/90">下期：${getNextDueMonthLabel(u)}</span>
+                </div>
+                <button type="button" data-manage-action="delete-tpl" data-tpl-id="${u.id}" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-surface-800 transition" title="刪除項目">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] text-slate-400 shrink-0">每</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="24"
+                    inputmode="numeric"
+                    value="${escapeHtml(u.cycleMonths || 1)}"
+                    data-manage-input="util-cycle"
+                    data-tpl-id="${u.id}"
+                    class="w-16 px-2 py-1 rounded-lg bg-surface-900 border border-slate-700 text-xs text-center text-white focus:outline-none focus:border-emerald-500"
+                  />
+                  <span class="text-[11px] text-slate-400 shrink-0">個月交一次</span>
+                </div>
+                <div class="flex items-center gap-1.5 justify-end">
+                  <span class="text-[11px] text-slate-400 shrink-0">起始</span>
+                  <input
+                    type="month"
+                    value="${escapeHtml(u.startMonth || getCurrentMonthKey())}"
+                    data-manage-input="util-start"
+                    data-tpl-id="${u.id}"
+                    class="w-32 px-2 py-1 rounded-lg bg-surface-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+            </div>
+          `).join('');
+
+        document.getElementById('newUtilStart').value = getCurrentMonthKey();
+      }
+
+      function renderBackupModal() {
+        const connectedBox = document.getElementById('backupConnectedBox');
+        const form = document.getElementById('backupForm');
+        const errEl = document.getElementById('backupErrorMsg');
+        errEl.classList.add('hidden');
+        errEl.textContent = '';
+
+        if (gistConfig.token) {
+          connectedBox.classList.remove('hidden');
+          form.classList.add('hidden');
+          const lastEl = document.getElementById('backupLastTime');
+          if (gistConfig.lastSyncedAt) {
+            const d = new Date(gistConfig.lastSyncedAt);
+            lastEl.textContent = `上次同步 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+          } else {
+            lastEl.textContent = '';
+          }
+        } else {
+          connectedBox.classList.add('hidden');
+          form.classList.remove('hidden');
+          document.getElementById('githubTokenInput').value = '';
+        }
+      }
+
+      function openModal(id) {
+        document.getElementById(id).classList.remove('hidden');
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        pendingConfirmAction = onConfirm;
+        openModal('confirmModal');
+      }
+
+      // --- GitHub Gist Sync Helpers ---
+      async function findExistingGist(token) {
+        const res = await fetch('https://api.github.com/gists?per_page=100', {
+          headers: {
+            'Authorization': `token ${token}`,
+            'Accept': 'application/vnd.github+json'
+          }
+        });
+        if (!res.ok) {
+          throw new Error(res.status === 401 ? 'Token 無效或已過期' : `GitHub 連線失敗 (${res.status})`);
+        }
+        const gists = await res.json();
+        return gists.find(g => g.files && g.files[GIST_FILENAME]) || null;
+      }
+
+      async function pullFromGist(token, gistId) {
+        const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+          headers: {
+            'Authorization': `token ${token}`,
+            'Accept': 'application/vnd.github+json'
+          }
+        });
+        if (!res.ok) throw new Error('讀取雲端備份失敗');
+        const gist = await res.json();
+        const file = gist.files && gist.files[GIST_FILENAME];
+        if (!file || !file.content) return null;
+        return JSON.parse(file.content);
+      }
+
+      async function pushToGist(showSuccessToast = false) {
+        if (!gistConfig.token) return;
+        try {
+          setSyncUI('syncing', '正在同步至 GitHub...');
+          const payload = {
+            description: 'Monthly Expense Tracker Backup (Private)',
+            public: false,
+            files: {
+              [GIST_FILENAME]: {
+                content: JSON.stringify(state, null, 2)
+              }
+            }
+          };
+
+          let url = 'https://api.github.com/gists';
+          let method = 'POST';
+          if (gistConfig.gistId) {
+            url = `https://api.github.com/gists/${gistConfig.gistId}`;
+            method = 'PATCH';
+          }
+
+          const res = await fetch(url, {
+            method,
+            headers: {
+              'Authorization': `token ${gistConfig.token}`,
+              'Accept': 'application/vnd.github+json',
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+
+          if (!res.ok) {
+            throw new Error(`同步失敗 (${res.status})`);
+          }
+          const data = await res.json();
+          gistConfig.gistId = data.id;
+          gistConfig.lastSyncedAt = Date.now();
+          safeWriteStorage(GIST_CONFIG_KEY, gistConfig);
+          setSyncUI('synced', '已自動備份至 GitHub');
+          if (showSuccessToast) showToast('已成功備份至 GitHub Gist');
+        } catch (err) {
+          setSyncUI('error', '本機已存（雲端暫未連線）');
+          if (showSuccessToast) showToast('雲端同步失敗，本機資料已安全保留');
+        }
+      }
+
+      async function connectGist(token) {
+        const errEl = document.getElementById('backupErrorMsg');
+        const btn = document.getElementById('btnSaveToken');
+        errEl.classList.add('hidden');
+        btn.disabled = true;
+        btn.textContent = '連線檢查中...';
+
+        try {
+          const existing = await findExistingGist(token);
+          if (existing) {
+            const remoteData = await pullFromGist(token, existing.id);
+            gistConfig = { token, gistId: existing.id, lastSyncedAt: Date.now() };
+            safeWriteStorage(GIST_CONFIG_KEY, gistConfig);
+
+            const localHasAnyAmount = Object.values(state.months).some(m =>
+              Object.values(m.amounts || {}).some(v => parseFloat(v) > 0) ||
+              (m.extras || []).some(e => parseFloat(e.amount) > 0)
+            );
+
+            if (remoteData && (!localHasAnyAmount || (remoteData.updatedAt || 0) > (state.updatedAt || 0))) {
+              state = remoteData;
+              safeWriteStorage(STORAGE_KEY, state);
+              render();
+              showToast('已從 GitHub 還原你嘅舊紀錄');
+            } else {
+              await pushToGist(false);
+              showToast('已連結並同步至原有 GitHub Gist');
+            }
+          } else {
+            gistConfig = { token, gistId: '', lastSyncedAt: null };
+            safeWriteStorage(GIST_CONFIG_KEY, gistConfig);
+            await pushToGist(false);
+            showToast('已建立私人 Gist 並啟用自動備份');
+          }
+          setSyncUI('synced', '已自動備份至 GitHub');
+          renderBackupModal();
+        } catch (err) {
+          errEl.textContent = err.message || '連線失敗，請檢查 Token 是否已勾選 gist 權限';
+          errEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '連結並啟用自動備份';
+        }
+      }
+
+      // --- Event Listeners ---
+      document.getElementById('btnAddNextMonth').addEventListener('click', () => {
+        addMonth(getNextMonthKey());
+      });
+
+      document.getElementById('btnOpenPickMonth').addEventListener('click', () => {
+        document.getElementById('pickMonthInput').value = getNextMonthKey();
+        openModal('pickMonthModal');
+      });
+
+      document.getElementById('pickMonthForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = document.getElementById('pickMonthInput').value;
+        if (val) {
+          addMonth(val);
+          closeModal('pickMonthModal');
+        }
+      });
+
+      document.getElementById('btnOpenManage').addEventListener('click', () => {
+        renderManageModal();
+        openModal('manageModal');
+      });
+
+      document.getElementById('btnOpenBackup').addEventListener('click', () => {
+        renderBackupModal();
+        openModal('backupModal');
+      });
+
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+      });
+
+      ['manageModal', 'pickMonthModal', 'backupModal', 'confirmModal'].forEach(id => {
+        document.getElementById(id).addEventListener('click', (e) => {
+          if (e.target.id === id) closeModal(id);
+        });
+      });
+
+      document.getElementById('btnConfirmCancel').addEventListener('click', () => {
+        pendingConfirmAction = null;
+        closeModal('confirmModal');
+      });
+
+      document.getElementById('btnConfirmOk').addEventListener('click', () => {
+        if (typeof pendingConfirmAction === 'function') {
+          pendingConfirmAction();
+        }
+        pendingConfirmAction = null;
+        closeModal('confirmModal');
+      });
+
+      // Delegated events inside monthsContainer
+      const monthsContainer = document.getElementById('monthsContainer');
+
+      monthsContainer.addEventListener('click', (e) => {
+        const target = e.target.closest('[data-action]');
+        if (!target) return;
+        const action = target.dataset.action;
+        const monthKey = target.dataset.month;
+
+        if (action === 'toggle-month') {
+          state.months[monthKey].collapsed = !state.months[monthKey].collapsed;
+          saveState(false);
+          render();
+        } else if (action === 'open-manage') {
+          renderManageModal();
+          openModal('manageModal');
+        } else if (action === 'hide-month-template') {
+          const tplId = target.dataset.tplId;
+          const hidden = state.months[monthKey].hiddenTemplateIds || [];
+          if (!hidden.includes(tplId)) {
+            hidden.push(tplId);
+            state.months[monthKey].hiddenTemplateIds = hidden;
+          }
+          delete state.months[monthKey].amounts[tplId];
+          saveState();
+          render();
+        } else if (action === 'restore-hidden') {
+          state.months[monthKey].hiddenTemplateIds = [];
+          saveState();
+          render();
+          showToast('已還原本月隱藏項目');
+        } else if (action === 'remove-extra') {
+          const extraId = target.dataset.extraId;
+          state.months[monthKey].extras = (state.months[monthKey].extras || []).filter(ex => ex.id !== extraId);
+          saveState();
+          render();
+        } else if (action === 'delete-month') {
+          openConfirm(
+            `刪除 ${formatMonthLabel(monthKey)}？`,
+            '刪除後該月份嘅所有輸入金額會一併移除。',
+            () => {
+              delete state.months[monthKey];
+              saveState();
+              render();
+              showToast(`已刪除 ${formatMonthLabel(monthKey)}`);
+            }
+          );
+        }
+      });
+
+      monthsContainer.addEventListener('input', (e) => {
+        const el = e.target;
+        const inputType = el.dataset.input;
+        if (!inputType) return;
+        const monthKey = el.dataset.month;
+        if (!state.months[monthKey]) return;
+
+        let enteredValue = false;
+
+        if (inputType === 'template-amount') {
+          const tplId = el.dataset.tplId;
+          state.months[monthKey].amounts[tplId] = el.value;
+          enteredValue = el.value.trim() !== '' && parseFloat(el.value) > 0;
+        } else if (inputType === 'extra-amount') {
+          const ex = (state.months[monthKey].extras || []).find(item => item.id === el.dataset.extraId);
+          if (ex) {
+            ex.amount = el.value;
+            enteredValue = el.value.trim() !== '' && parseFloat(el.value) > 0;
+          }
+        } else if (inputType === 'extra-name') {
+          const ex = (state.months[monthKey].extras || []).find(item => item.id === el.dataset.extraId);
+          if (ex) ex.name = el.value;
+        }
+
+        // Update this month's total immediately without losing focus
+        const totalEl = monthsContainer.querySelector(`[data-month-total="${monthKey}"]`);
+        if (totalEl) {
+          totalEl.textContent = formatCurrency(computeMonthTotal(monthKey));
+        }
+
+        // If user starts entering amounts into a newer month, auto-collapse older months
+        if (enteredValue) {
+          const collapsedAny = collapseOlderMonths(monthKey);
+          saveState();
+          if (collapsedAny) {
+            const activeInfo = {
+              inputType,
+              monthKey,
+              tplId: el.dataset.tplId || '',
+              extraId: el.dataset.extraId || '',
+              selStart: el.selectionStart
+            };
+            render();
+            // Restore focus seamlessly
+            const selector = activeInfo.tplId
+              ? `[data-input="${activeInfo.inputType}"][data-month="${activeInfo.monthKey}"][data-tpl-id="${activeInfo.tplId}"]`
+              : `[data-input="${activeInfo.inputType}"][data-month="${activeInfo.monthKey}"][data-extra-id="${activeInfo.extraId}"]`;
+            const restored = monthsContainer.querySelector(selector);
+            if (restored) {
+              restored.focus();
+            }
+          }
+        } else {
+          saveState();
+        }
+      });
+
+      monthsContainer.addEventListener('submit', (e) => {
+        const form = e.target.closest('[data-form="add-extra"]');
+        if (!form) return;
+        e.preventDefault();
+        const monthKey = form.dataset.month;
+        const nameInput = form.querySelector('input[name="extraName"]');
+        const name = nameInput.value.trim();
+        if (!name) return;
+        const newExtra = { id: uid('ex'), name, amount: '' };
+        state.months[monthKey].extras = state.months[monthKey].extras || [];
+        state.months[monthKey].extras.push(newExtra);
+        saveState();
+        render();
+        const newAmountInput = monthsContainer.querySelector(`[data-input="extra-amount"][data-month="${monthKey}"][data-extra-id="${newExtra.id}"]`);
+        if (newAmountInput) newAmountInput.focus();
+      });
+
+      // Manage Modal Events
+      document.getElementById('addCardForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById('newCardName');
+        const dayEl = document.getElementById('newCardDay');
+        const name = nameEl.value.trim();
+        if (!name) return;
+        let day = dayEl.value.trim();
+        if (day !== '') {
+          const num = Math.min(31, Math.max(1, parseInt(day, 10) || 1));
+          day = String(num);
+        }
+        state.templates.push({
+          id: uid('card'),
+          name,
+          type: 'card',
+          billingDay: day,
+          cycleMonths: 1,
+          startMonth: getCurrentMonthKey()
+        });
+        nameEl.value = '';
+        dayEl.value = '';
+        saveState();
+        renderManageModal();
+        render();
+        showToast(`已新增信用卡「${name}」`);
+      });
+
+      document.getElementById('addUtilityForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById('newUtilName');
+        const cycleEl = document.getElementById('newUtilCycle');
+        const startEl = document.getElementById('newUtilStart');
+        const name = nameEl.value.trim();
+        if (!name) return;
+        const cycleMonths = Math.max(1, Math.min(24, parseInt(cycleEl.value, 10) || 1));
+        const startMonth = startEl.value || getCurrentMonthKey();
+        state.templates.push({
+          id: uid('util'),
+          name,
+          type: 'utility',
+          billingDay: '',
+          cycleMonths,
+          startMonth
+        });
+        nameEl.value = '';
+        cycleEl.value = '1';
+        saveState();
+        renderManageModal();
+        render();
+        showToast(`已新增固定開支「${name}」`);
+      });
+
+      document.getElementById('manageModal').addEventListener('change', (e) => {
+        const el = e.target;
+        const type = el.dataset.manageInput;
+        if (!type) return;
+        const tpl = state.templates.find(t => t.id === el.dataset.tplId);
+        if (!tpl) return;
+
+        if (type === 'card-day') {
+          const raw = el.value.trim();
+          if (raw === '') {
+            tpl.billingDay = '';
+          } else {
+            const num = Math.min(31, Math.max(1, parseInt(raw, 10) || 1));
+            tpl.billingDay = String(num);
+            el.value = tpl.billingDay;
+          }
+        } else if (type === 'util-cycle') {
+          const num = Math.max(1, Math.min(24, parseInt(el.value, 10) || 1));
+          tpl.cycleMonths = num;
+          el.value = String(num);
+        } else if (type === 'util-start') {
+          if (el.value) tpl.startMonth = el.value;
+        }
+        saveState();
+        renderManageModal();
+        render();
+      });
+
+      document.getElementById('manageModal').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-manage-action="delete-tpl"]');
+        if (!btn) return;
+        const tplId = btn.dataset.tplId;
+        const tpl = state.templates.find(t => t.id === tplId);
+        if (!tpl) return;
+        openConfirm(
+          `刪除「${tpl.name}」？`,
+          '刪除後此項目將唔再喺各月份顯示。',
+          () => {
+            state.templates = state.templates.filter(t => t.id !== tplId);
+            saveState();
+            renderManageModal();
+            render();
+            showToast(`已刪除「${tpl.name}」`);
+          }
+        );
+      });
+
+      // Backup Modal Events
+      document.getElementById('backupForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const token = document.getElementById('githubTokenInput').value.trim();
+        if (!token) return;
+        connectGist(token);
+      });
+
+      document.getElementById('btnManualSyncNow').addEventListener('click', () => {
+        pushToGist(true);
+      });
+
+      document.getElementById('btnDisconnectGist').addEventListener('click', () => {
+        gistConfig = { token: '', gistId: '', lastSyncedAt: null };
+        safeRemoveStorage(GIST_CONFIG_KEY);
+        setSyncUI('synced', '已自動儲存於本機');
+        renderBackupModal();
+        showToast('已解除雲端備份連結');
+      });
+
+      // Init
+      render();
+      if (gistConfig.token) {
+        setSyncUI('synced', '已啟用 GitHub 自動備份');
+      } else {
+        setSyncUI('synced', '已自動儲存於本機');
+      }
+    })();
+  </script>
+</body>
+</html>
