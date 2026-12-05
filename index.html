@@ -45,6 +45,11 @@
     input[type="number"] {
       -moz-appearance: textfield;
     }
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="month"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.8);
+      cursor: pointer;
+    }
     .safe-top {
       padding-top: max(1rem, env(safe-area-inset-top));
     }
@@ -87,6 +92,26 @@
       </div>
     </header>
 
+    <!-- Pinned Prepaid SIM Cards Panel -->
+    <section id="simSection" class="mt-4 rounded-3xl bg-surface-900 border border-slate-800 p-4 shadow-lg">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
+          </svg>
+          <h2 class="text-sm font-semibold text-white">儲值卡到期紀錄</h2>
+          <span class="text-[11px] text-slate-500">剩 1 個月轉紅</span>
+        </div>
+        <button id="btnAddSim" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700/80 text-xs font-medium text-sky-300 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+          <span>新增</span>
+        </button>
+      </div>
+      <div id="simCardsList" class="space-y-2.5"></div>
+    </section>
+
     <!-- Action Bar -->
     <div class="mt-4 mb-4 flex items-center justify-between gap-2">
       <button id="btnAddNextMonth" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-sm font-semibold text-white shadow-lg shadow-indigo-950/50 transition">
@@ -108,13 +133,13 @@
     <main id="monthsContainer" class="space-y-3.5"></main>
   </div>
 
-  <!-- Modal: Manage Items (Cards & Utilities) -->
+  <!-- Modal: Manage Items (Cards, Management Fee & Utilities) -->
   <div id="manageModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="w-full max-w-lg max-h-[88vh] bg-surface-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
         <div>
-          <h2 class="text-base font-semibold text-white">項目管理與週期設定</h2>
-          <p class="text-xs text-slate-400 mt-0.5">管理信用卡截數日、水電鎖定週期或增減固定項目</p>
+          <h2 class="text-base font-semibold text-white">項目管理與交費月份設定</h2>
+          <p class="text-xs text-slate-400 mt-0.5">管理信用卡截數日、管理費定額及定期開支交費月份</p>
         </div>
         <button data-close-modal="manageModal" type="button" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-surface-800 transition">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -124,8 +149,29 @@
       </div>
 
       <div class="flex-1 overflow-y-auto px-5 py-4 space-y-6">
-        <!-- Credit Cards Section -->
+        <!-- Management Fee (Independent Fixed Monthly) -->
         <section>
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-violet-300">管理費（獨立每月定額）</h3>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs text-slate-300">
+              <input id="mgmtEnabledToggle" type="checkbox" class="rounded bg-surface-950 border-slate-700 text-violet-500 focus:ring-violet-500" />
+              <span>啟用</span>
+            </label>
+          </div>
+          <div class="p-3 rounded-2xl bg-surface-950/70 border border-slate-800 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-sm font-medium text-slate-100">管理費定額</div>
+              <div class="text-[11px] text-slate-500">每月自動帶入並計入總消費</div>
+            </div>
+            <div class="relative flex items-center shrink-0">
+              <span class="absolute left-2.5 text-xs text-slate-500 pointer-events-none">$</span>
+              <input id="mgmtAmountInput" type="number" step="any" min="0" inputmode="decimal" placeholder="0" class="w-28 sm:w-32 pl-6 pr-2.5 py-2 rounded-xl bg-surface-900 border border-slate-700/80 focus:border-violet-500 text-right font-mono text-sm text-white placeholder-slate-600 focus:outline-none transition" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Credit Cards Section -->
+        <section class="pt-4 border-t border-slate-800/80">
           <div class="flex items-center justify-between mb-3">
             <h3 class="text-xs font-semibold uppercase tracking-wider text-indigo-300">信用卡（每月顯示）</h3>
             <span class="text-[11px] text-slate-500">截數日僅供備忘，不影響計算</span>
@@ -138,32 +184,20 @@
           </form>
         </section>
 
-        <!-- Utilities / Government Section -->
+        <!-- Utilities / Government Section (Multi-select Months) -->
         <section class="pt-4 border-t border-slate-800/80">
           <div class="flex items-center justify-between mb-3">
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-300">政府／水電固定開支</h3>
-            <span class="text-[11px] text-slate-500">非應交月份將自動隱藏</span>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-300">政府／水電定期開支（多選交費月份）</h3>
+            <span class="text-[11px] text-slate-500">未選月份自動隱藏</span>
           </div>
-          <div id="manageUtilitiesList" class="space-y-2.5"></div>
-          <form id="addUtilityForm" class="mt-3 p-3 rounded-2xl bg-surface-950/70 border border-slate-800 space-y-2.5">
-            <div class="flex gap-2">
-              <input id="newUtilName" type="text" placeholder="新固定項目（如 煤氣、差餉、寬頻）" class="flex-1 px-3 py-2 rounded-xl bg-surface-900 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" required />
+          <div id="manageUtilitiesList" class="space-y-3"></div>
+          <form id="addUtilityForm" class="mt-3 p-3.5 rounded-2xl bg-surface-950/70 border border-slate-800 space-y-3">
+            <input id="newUtilName" type="text" placeholder="新定期項目（如 煤氣、差餉、寬頻）" class="w-full px-3 py-2 rounded-xl bg-surface-900 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" required />
+            <div>
+              <div class="text-[11px] text-slate-400 mb-1.5">選擇交費月份（可多選）：</div>
+              <div id="newUtilMonthsPicker" class="grid grid-cols-6 gap-1.5"></div>
             </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-[11px] text-slate-400 mb-1">手動鎖定週期（每幾個月交一次）</label>
-                <div class="flex items-center gap-1.5">
-                  <span class="text-xs text-slate-400">每</span>
-                  <input id="newUtilCycle" type="number" min="1" max="24" value="1" inputmode="numeric" class="w-full px-2.5 py-2 rounded-xl bg-surface-900 border border-slate-700/80 text-sm text-white text-center focus:outline-none focus:border-emerald-500" required />
-                  <span class="text-xs text-slate-400 shrink-0">個月</span>
-                </div>
-              </div>
-              <div>
-                <label class="block text-[11px] text-slate-400 mb-1">起始／對上一次應交月份</label>
-                <input id="newUtilStart" type="month" class="w-full px-2.5 py-2 rounded-xl bg-surface-900 border border-slate-700/80 text-sm text-white focus:outline-none focus:border-emerald-500" required />
-              </div>
-            </div>
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-medium text-white transition">+ 新增固定開支</button>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-medium text-white transition">+ 新增定期開支</button>
           </form>
         </section>
       </div>
@@ -225,7 +259,7 @@
         <div class="p-3 rounded-2xl bg-surface-950/80 border border-slate-800 text-xs text-slate-300 space-y-1.5 leading-relaxed">
           <p class="font-medium text-slate-200">點樣取得 Token（30 秒搞掂）：</p>
           <p>1. 登入 GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)</p>
-          <p>2. 撳「Generate new token」，只勾選 <code class="px-1.5 py-0.5 rounded bg-surface-800 text-indigo-300">gist</code> 權限即可</p>
+          <p>2. 撳「Generate new token (classic)」，只勾選 <code class="px-1.5 py-0.5 rounded bg-surface-800 text-indigo-300">gist</code> 權限即可</p>
           <p>3. 複製條 Token 貼落下面，以後唔使再搞，換機貼返同一條就可以還原</p>
         </div>
 
@@ -265,10 +299,12 @@
       const STORAGE_KEY = 'hk_monthly_expense_tracker_v1';
       const GIST_CONFIG_KEY = 'hk_monthly_expense_gist_cfg_v1';
       const GIST_FILENAME = 'hk_monthly_expense_tracker_data.json';
+      const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
       let toastTimer = null;
       let syncDebounceTimer = null;
       let pendingConfirmAction = null;
+      let newUtilSelectedMonths = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 
       function getCurrentMonthKey() {
         const now = new Date();
@@ -280,6 +316,11 @@
       function parseMonthIndex(monthKey) {
         const [y, m] = monthKey.split('-').map(Number);
         return y * 12 + (m - 1);
+      }
+
+      function getMonthNumber(monthKey) {
+        const parts = monthKey.split('-');
+        return parseInt(parts[1], 10);
       }
 
       function indexToMonthKey(idx) {
@@ -309,15 +350,22 @@
       function createDefaultState() {
         const currentMonth = getCurrentMonthKey();
         return {
-          version: 1,
+          version: 2,
           updatedAt: Date.now(),
+          managementFee: {
+            enabled: true,
+            amount: ''
+          },
+          simCards: [
+            { id: 'sim_1', name: '儲值卡 1', expiryDate: '', amount: '' }
+          ],
           templates: [
-            { id: 'card_mmpower', name: 'MMpower', type: 'card', billingDay: '', cycleMonths: 1, startMonth: currentMonth },
-            { id: 'card_wakuwaku', name: 'Wakuwaku', type: 'card', billingDay: '', cycleMonths: 1, startMonth: currentMonth },
-            { id: 'card_purple', name: 'Purple', type: 'card', billingDay: '', cycleMonths: 1, startMonth: currentMonth },
-            { id: 'card_red', name: 'Red', type: 'card', billingDay: '', cycleMonths: 1, startMonth: currentMonth },
-            { id: 'util_water', name: '水費', type: 'utility', billingDay: '', cycleMonths: 4, startMonth: currentMonth },
-            { id: 'util_electric', name: '電費', type: 'utility', billingDay: '', cycleMonths: 2, startMonth: currentMonth }
+            { id: 'card_mmpower', name: 'MMpower', type: 'card', billingDay: '' },
+            { id: 'card_wakuwaku', name: 'Wakuwaku', type: 'card', billingDay: '' },
+            { id: 'card_purple', name: 'Purple', type: 'card', billingDay: '' },
+            { id: 'card_red', name: 'Red', type: 'card', billingDay: '' },
+            { id: 'util_water', name: '水費', type: 'utility', dueMonths: [4, 8, 12] },
+            { id: 'util_electric', name: '電費', type: 'utility', dueMonths: [2, 4, 6, 8, 10, 12] }
           ],
           months: {
             [currentMonth]: {
@@ -328,6 +376,41 @@
             }
           }
         };
+      }
+
+      function normalizeState(raw) {
+        if (!raw || typeof raw !== 'object') return createDefaultState();
+        const s = raw;
+        if (!Array.isArray(s.templates)) {
+          s.templates = createDefaultState().templates;
+        }
+        // Migrate old cycleMonths -> dueMonths if present
+        s.templates.forEach(tpl => {
+          if (tpl.type === 'utility' && !Array.isArray(tpl.dueMonths)) {
+            const cycle = Math.max(1, parseInt(tpl.cycleMonths, 10) || 1);
+            const startM = tpl.startMonth ? getMonthNumber(tpl.startMonth) : 1;
+            const list = [];
+            for (let m = 1; m <= 12; m++) {
+              if (((m - startM) % cycle + cycle) % cycle === 0) {
+                list.push(m);
+              }
+            }
+            tpl.dueMonths = list.length > 0 ? list : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+          }
+        });
+        if (!s.managementFee || typeof s.managementFee !== 'object') {
+          s.managementFee = { enabled: true, amount: '' };
+        }
+        if (!Array.isArray(s.simCards)) {
+          s.simCards = [{ id: 'sim_1', name: '儲值卡 1', expiryDate: '', amount: '' }];
+        }
+        if (!s.months || Object.keys(s.months).length === 0) {
+          const cm = getCurrentMonthKey();
+          s.months = {
+            [cm]: { amounts: {}, extras: [], hiddenTemplateIds: [], collapsed: false }
+          };
+        }
+        return s;
       }
 
       function safeReadStorage(key) {
@@ -356,17 +439,7 @@
         }
       }
 
-      let state = safeReadStorage(STORAGE_KEY) || createDefaultState();
-      if (!state.templates || !Array.isArray(state.templates)) {
-        state = createDefaultState();
-      }
-      if (!state.months || Object.keys(state.months).length === 0) {
-        const cm = getCurrentMonthKey();
-        state.months = {
-          [cm]: { amounts: {}, extras: [], hiddenTemplateIds: [], collapsed: false }
-        };
-      }
-
+      let state = normalizeState(safeReadStorage(STORAGE_KEY));
       let gistConfig = safeReadStorage(GIST_CONFIG_KEY) || { token: '', gistId: '', lastSyncedAt: null };
 
       function showToast(msg) {
@@ -415,22 +488,16 @@
 
       function isTemplateDueInMonth(tpl, monthKey) {
         if (tpl.type === 'card') return true;
-        const cycle = Math.max(1, parseInt(tpl.cycleMonths, 10) || 1);
-        if (cycle === 1) return true;
-        const startKey = tpl.startMonth || getCurrentMonthKey();
-        const diff = parseMonthIndex(monthKey) - parseMonthIndex(startKey);
-        return diff >= 0 && diff % cycle === 0;
+        const mNum = getMonthNumber(monthKey);
+        const dueList = Array.isArray(tpl.dueMonths) ? tpl.dueMonths : [];
+        return dueList.includes(mNum);
       }
 
-      function getNextDueMonthLabel(tpl) {
-        const cycle = Math.max(1, parseInt(tpl.cycleMonths, 10) || 1);
-        if (cycle === 1) return '每月';
-        const startKey = tpl.startMonth || getCurrentMonthKey();
-        const curIdx = parseMonthIndex(getCurrentMonthKey());
-        const startIdx = parseMonthIndex(startKey);
-        if (curIdx <= startIdx) return formatMonthLabel(startKey);
-        const steps = Math.ceil((curIdx - startIdx) / cycle);
-        return formatMonthLabel(indexToMonthKey(startIdx + steps * cycle));
+      function formatDueMonthsSummary(dueMonths) {
+        const sorted = [...new Set(dueMonths || [])].sort((a, b) => a - b);
+        if (sorted.length === 0) return '未選月份';
+        if (sorted.length === 12) return '每月';
+        return sorted.join('/') + '月';
       }
 
       function getSortedMonthKeys() {
@@ -449,10 +516,21 @@
         return state.templates.filter(tpl => isTemplateDueInMonth(tpl, monthKey) && !hiddenSet.has(tpl.id));
       }
 
+      function getManagementFeeValueForMonth(monthKey) {
+        if (!state.managementFee || !state.managementFee.enabled) return 0;
+        const mData = state.months[monthKey];
+        if (mData && mData.hideManagementFee) return 0;
+        const raw = (mData && mData.managementFeeOverride !== undefined && mData.managementFeeOverride !== null)
+          ? mData.managementFeeOverride
+          : state.managementFee.amount;
+        const val = parseFloat(raw);
+        return Number.isFinite(val) && val > 0 ? val : 0;
+      }
+
       function computeMonthTotal(monthKey) {
         const mData = state.months[monthKey];
         if (!mData) return 0;
-        let total = 0;
+        let total = getManagementFeeValueForMonth(monthKey);
         const visibleTemplates = getMonthVisibleTemplates(monthKey);
         for (const tpl of visibleTemplates) {
           const val = parseFloat(mData.amounts[tpl.id]);
@@ -499,6 +577,34 @@
         showToast(`已新增 ${formatMonthLabel(monthKey)}，上月已自動摺疊`);
       }
 
+      function evaluateSimStatus(expiryDateStr) {
+        if (!expiryDateStr) {
+          return { urgent: false, label: '未設到期日', daysLeft: null };
+        }
+        const parts = expiryDateStr.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) {
+          return { urgent: false, label: '日期格式無效', daysLeft: null };
+        }
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const expiry = new Date(parts[0], parts[1] - 1, parts[2]);
+        const diffMs = expiry.getTime() - today.getTime();
+        const daysLeft = Math.round(diffMs / 86400000);
+        const oneMonthLater = new Date(today.getFullYear(), today.getMonth() + 1, today.getDate());
+        const urgent = expiry.getTime() <= oneMonthLater.getTime();
+
+        if (daysLeft < 0) {
+          return { urgent: true, label: `已過期 ${Math.abs(daysLeft)} 日`, daysLeft };
+        }
+        if (daysLeft === 0) {
+          return { urgent: true, label: '今日到期', daysLeft: 0 };
+        }
+        if (urgent) {
+          return { urgent: true, label: `剩 ${daysLeft} 日要續`, daysLeft };
+        }
+        return { urgent: false, label: `仲有 ${daysLeft} 日`, daysLeft };
+      }
+
       function escapeHtml(str) {
         return String(str)
           .replace(/&/g, '&amp;')
@@ -508,7 +614,87 @@
           .replace(/'/g, '&#39;');
       }
 
+      function renderSimCards() {
+        const listEl = document.getElementById('simCardsList');
+        const cards = state.simCards || [];
+        if (cards.length === 0) {
+          listEl.innerHTML = `<p class="text-xs text-slate-500 py-1">未有儲值卡紀錄，按右上角「+ 新增」加入。</p>`;
+          return;
+        }
+
+        listEl.innerHTML = cards.map((sim) => {
+          const status = evaluateSimStatus(sim.expiryDate);
+          const cardCls = status.urgent
+            ? 'bg-rose-950/55 border-rose-500/80 shadow-md shadow-rose-950/40'
+            : 'bg-surface-950/75 border-slate-800';
+          const badgeCls = status.urgent
+            ? 'bg-rose-500/25 text-rose-200 border-rose-500/50'
+            : (sim.expiryDate ? 'bg-sky-500/15 text-sky-300 border-sky-500/25' : 'bg-surface-800 text-slate-400 border-slate-700');
+          const inputBorderCls = status.urgent
+            ? 'border-rose-500/50 focus:border-rose-400'
+            : 'border-slate-700/80 focus:border-sky-500';
+
+          return `
+            <div data-sim-card="${sim.id}" class="p-3 rounded-2xl border transition ${cardCls}">
+              <div class="flex items-center justify-between gap-2 mb-2.5">
+                <input
+                  type="text"
+                  value="${escapeHtml(sim.name || '')}"
+                  placeholder="儲值卡名稱（如 SoSIM）"
+                  data-sim-input="name"
+                  data-sim-id="${sim.id}"
+                  class="min-w-0 flex-1 bg-transparent text-sm font-semibold ${status.urgent ? 'text-rose-100 placeholder-rose-300/60' : 'text-white placeholder-slate-500'} focus:outline-none border-b border-transparent focus:border-slate-600 pb-0.5"
+                />
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span data-sim-badge="${sim.id}" class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border ${badgeCls}">
+                    ${status.urgent ? '<span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>' : ''}
+                    ${escapeHtml(status.label)}
+                  </span>
+                  <button type="button" data-sim-action="remove" data-sim-id="${sim.id}" class="p-1 rounded-lg ${status.urgent ? 'text-rose-300 hover:text-white hover:bg-rose-900/60' : 'text-slate-500 hover:text-rose-400 hover:bg-surface-800'} transition" title="刪除此儲值卡">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] ${status.urgent ? 'text-rose-200/80' : 'text-slate-400'} mb-1">下次到期日（年月日）</label>
+                  <input
+                    type="date"
+                    value="${escapeHtml(sim.expiryDate || '')}"
+                    data-sim-input="expiryDate"
+                    data-sim-id="${sim.id}"
+                    class="w-full px-2.5 py-1.5 rounded-xl bg-surface-900/90 border ${inputBorderCls} text-xs text-white focus:outline-none transition"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[10px] ${status.urgent ? 'text-rose-200/80' : 'text-slate-400'} mb-1">續期金額</label>
+                  <div class="relative flex items-center">
+                    <span class="absolute left-2.5 text-xs text-slate-500 pointer-events-none">$</span>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      inputmode="decimal"
+                      placeholder="0"
+                      value="${escapeHtml(sim.amount !== undefined ? sim.amount : '')}"
+                      data-sim-input="amount"
+                      data-sim-id="${sim.id}"
+                      class="w-full pl-6 pr-2.5 py-1.5 rounded-xl bg-surface-900/90 border ${inputBorderCls} text-right font-mono text-xs text-white placeholder-slate-600 focus:outline-none transition"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
       function render() {
+        renderSimCards();
+
         const nextKey = getNextMonthKey();
         document.getElementById('btnAddNextMonthLabel').textContent = `新增 ${formatMonthLabel(nextKey)}`;
 
@@ -528,7 +714,11 @@
           const cards = visibleTemplates.filter(t => t.type === 'card');
           const utilities = visibleTemplates.filter(t => t.type === 'utility');
           const extras = mData.extras || [];
-          const hiddenCount = (mData.hiddenTemplateIds || []).length;
+          const hiddenCount = (mData.hiddenTemplateIds || []).length + (mData.hideManagementFee ? 1 : 0);
+          const showMgmt = state.managementFee && state.managementFee.enabled && !mData.hideManagementFee;
+          const mgmtRawVal = (mData.managementFeeOverride !== undefined && mData.managementFeeOverride !== null)
+            ? mData.managementFeeOverride
+            : (state.managementFee ? state.managementFee.amount : '');
 
           if (isCollapsed) {
             return `
@@ -587,15 +777,13 @@
 
           const renderUtilityRow = (tpl) => {
             const rawVal = mData.amounts[tpl.id] !== undefined ? mData.amounts[tpl.id] : '';
-            const cycleText = (parseInt(tpl.cycleMonths, 10) || 1) > 1
-              ? `每 ${tpl.cycleMonths} 個月`
-              : '每月';
+            const dueText = formatDueMonthsSummary(tpl.dueMonths);
             return `
               <div class="flex items-center justify-between gap-2.5 py-2.5 border-b border-slate-800/60 last:border-b-0">
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-sm font-medium text-slate-100 truncate">${escapeHtml(tpl.name)}</span>
-                    <span class="text-[11px] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/20">${cycleText}</span>
+                    <span class="text-[11px] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/20">${escapeHtml(dueText)}</span>
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
@@ -685,9 +873,44 @@
                   </div>
                 ` : ''}
 
+                ${showMgmt ? `
+                  <div class="pt-1">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-violet-300/90 mb-1">固定每月定額</div>
+                    <div class="flex items-center justify-between gap-2.5 py-2">
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="text-sm font-medium text-slate-100">管理費</span>
+                          <span class="text-[11px] px-1.5 py-0.5 rounded-md bg-violet-500/15 text-violet-300 border border-violet-500/20">每月定額</span>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <div class="relative flex items-center">
+                          <span class="absolute left-2.5 text-xs text-slate-500 pointer-events-none">$</span>
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            inputmode="decimal"
+                            placeholder="設每月定額"
+                            value="${escapeHtml(mgmtRawVal)}"
+                            data-input="mgmt-amount"
+                            data-month="${monthKey}"
+                            class="w-28 sm:w-32 pl-6 pr-2.5 py-2 rounded-xl bg-surface-950 border border-violet-500/35 focus:border-violet-400 text-right font-mono text-sm text-white placeholder-slate-600 focus:outline-none transition"
+                          />
+                        </div>
+                        <button type="button" data-action="hide-month-mgmt" data-month="${monthKey}" class="p-1.5 rounded-lg text-slate-600 hover:text-rose-400 hover:bg-surface-800 transition" title="本月暫時移除管理費">
+                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ` : ''}
+
                 ${utilities.length > 0 ? `
                   <div class="pt-1">
-                    <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400/90 mb-1">政府／水電開支</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400/90 mb-1">政府／水電定期開支</div>
                     <div>${utilities.map(renderUtilityRow).join('')}</div>
                   </div>
                 ` : ''}
@@ -720,7 +943,24 @@
         }).join('');
       }
 
+      function renderNewUtilMonthsPicker() {
+        const pickerEl = document.getElementById('newUtilMonthsPicker');
+        pickerEl.innerHTML = ALL_MONTHS.map(m => {
+          const active = newUtilSelectedMonths.has(m);
+          return `
+            <button
+              type="button"
+              data-new-util-month="${m}"
+              class="py-1.5 rounded-lg text-xs font-medium border transition ${active ? 'bg-emerald-600/30 border-emerald-500 text-emerald-200' : 'bg-surface-900 border-slate-800 text-slate-500 hover:text-slate-300'}"
+            >${m}月</button>
+          `;
+        }).join('');
+      }
+
       function renderManageModal() {
+        document.getElementById('mgmtEnabledToggle').checked = !!(state.managementFee && state.managementFee.enabled);
+        document.getElementById('mgmtAmountInput').value = state.managementFee ? (state.managementFee.amount || '') : '';
+
         const cardsEl = document.getElementById('manageCardsList');
         const utilsEl = document.getElementById('manageUtilitiesList');
         const cards = state.templates.filter(t => t.type === 'card');
@@ -755,50 +995,43 @@
           `).join('');
 
         utilsEl.innerHTML = utils.length === 0
-          ? `<p class="text-xs text-slate-500 py-2">暫無固定開支項目</p>`
-          : utils.map(u => `
-            <div class="p-3 rounded-xl bg-surface-950/70 border border-slate-800 space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <div>
-                  <span class="text-sm font-medium text-slate-100">${escapeHtml(u.name)}</span>
-                  <span class="ml-2 text-[11px] text-emerald-400/90">下期：${getNextDueMonthLabel(u)}</span>
-                </div>
-                <button type="button" data-manage-action="delete-tpl" data-tpl-id="${u.id}" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-surface-800 transition" title="刪除項目">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                </button>
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[11px] text-slate-400 shrink-0">每</span>
-                  <input
-                    type="number"
-                    min="1"
-                    max="24"
-                    inputmode="numeric"
-                    value="${escapeHtml(u.cycleMonths || 1)}"
-                    data-manage-input="util-cycle"
-                    data-tpl-id="${u.id}"
-                    class="w-16 px-2 py-1 rounded-lg bg-surface-900 border border-slate-700 text-xs text-center text-white focus:outline-none focus:border-emerald-500"
-                  />
-                  <span class="text-[11px] text-slate-400 shrink-0">個月交一次</span>
-                </div>
-                <div class="flex items-center gap-1.5 justify-end">
-                  <span class="text-[11px] text-slate-400 shrink-0">起始</span>
-                  <input
-                    type="month"
-                    value="${escapeHtml(u.startMonth || getCurrentMonthKey())}"
-                    data-manage-input="util-start"
-                    data-tpl-id="${u.id}"
-                    class="w-32 px-2 py-1 rounded-lg bg-surface-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-            </div>
-          `).join('');
+          ? `<p class="text-xs text-slate-500 py-2">暫無定期開支項目</p>`
+          : utils.map(u => {
+            const dueSet = new Set(u.dueMonths || []);
+            const monthPills = ALL_MONTHS.map(m => {
+              const active = dueSet.has(m);
+              return `
+                <button
+                  type="button"
+                  data-manage-action="toggle-util-month"
+                  data-tpl-id="${u.id}"
+                  data-month-num="${m}"
+                  class="py-1.5 rounded-lg text-xs font-medium border transition ${active ? 'bg-emerald-600/30 border-emerald-500 text-emerald-200' : 'bg-surface-900 border-slate-800 text-slate-500 hover:text-slate-300'}"
+                >${m}月</button>
+              `;
+            }).join('');
 
-        document.getElementById('newUtilStart').value = getCurrentMonthKey();
+            return `
+              <div class="p-3 rounded-2xl bg-surface-950/70 border border-slate-800 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <span class="text-sm font-medium text-slate-100">${escapeHtml(u.name)}</span>
+                    <span class="ml-2 text-[11px] text-emerald-400/90">${escapeHtml(formatDueMonthsSummary(u.dueMonths))}</span>
+                  </div>
+                  <button type="button" data-manage-action="delete-tpl" data-tpl-id="${u.id}" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-surface-800 transition shrink-0" title="刪除項目">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                </div>
+                <div class="grid grid-cols-6 gap-1.5">
+                  ${monthPills}
+                </div>
+              </div>
+            `;
+          }).join('');
+
+        renderNewUtilMonthsPicker();
       }
 
       function renderBackupModal() {
@@ -935,7 +1168,7 @@
             );
 
             if (remoteData && (!localHasAnyAmount || (remoteData.updatedAt || 0) > (state.updatedAt || 0))) {
-              state = remoteData;
+              state = normalizeState(remoteData);
               safeWriteStorage(STORAGE_KEY, state);
               render();
               showToast('已從 GitHub 還原你嘅舊紀錄');
@@ -960,7 +1193,57 @@
         }
       }
 
-      // --- Event Listeners ---
+      // --- SIM Cards Events ---
+      document.getElementById('btnAddSim').addEventListener('click', () => {
+        const nextNum = (state.simCards || []).length + 1;
+        state.simCards.push({
+          id: uid('sim'),
+          name: `儲值卡 ${nextNum}`,
+          expiryDate: '',
+          amount: ''
+        });
+        saveState();
+        renderSimCards();
+        showToast('已新增一張儲值卡');
+      });
+
+      const simCardsList = document.getElementById('simCardsList');
+      simCardsList.addEventListener('input', (e) => {
+        const el = e.target;
+        const field = el.dataset.simInput;
+        if (!field) return;
+        const sim = (state.simCards || []).find(s => s.id === el.dataset.simId);
+        if (!sim) return;
+        sim[field] = el.value;
+        saveState();
+        if (field === 'expiryDate') {
+          renderSimCards();
+        }
+      });
+
+      simCardsList.addEventListener('change', (e) => {
+        const el = e.target;
+        if (el.dataset.simInput === 'expiryDate') {
+          const sim = (state.simCards || []).find(s => s.id === el.dataset.simId);
+          if (sim) {
+            sim.expiryDate = el.value;
+            saveState();
+            renderSimCards();
+          }
+        }
+      });
+
+      simCardsList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-sim-action="remove"]');
+        if (!btn) return;
+        const simId = btn.dataset.simId;
+        state.simCards = (state.simCards || []).filter(s => s.id !== simId);
+        saveState();
+        renderSimCards();
+        showToast('已移除儲值卡');
+      });
+
+      // --- Main Header & Month Events ---
       document.getElementById('btnAddNextMonth').addEventListener('click', () => {
         addMonth(getNextMonthKey());
       });
@@ -1038,8 +1321,13 @@
           delete state.months[monthKey].amounts[tplId];
           saveState();
           render();
+        } else if (action === 'hide-month-mgmt') {
+          state.months[monthKey].hideManagementFee = true;
+          saveState();
+          render();
         } else if (action === 'restore-hidden') {
           state.months[monthKey].hiddenTemplateIds = [];
+          state.months[monthKey].hideManagementFee = false;
           saveState();
           render();
           showToast('已還原本月隱藏項目');
@@ -1075,6 +1363,16 @@
           const tplId = el.dataset.tplId;
           state.months[monthKey].amounts[tplId] = el.value;
           enteredValue = el.value.trim() !== '' && parseFloat(el.value) > 0;
+        } else if (inputType === 'mgmt-amount') {
+          // If no fixed default set yet, set it as the fixed monthly default; otherwise update this month & default
+          const keys = getSortedMonthKeys();
+          if (keys[0] === monthKey || !state.managementFee.amount) {
+            state.managementFee.amount = el.value;
+            delete state.months[monthKey].managementFeeOverride;
+          } else {
+            state.months[monthKey].managementFeeOverride = el.value;
+          }
+          enteredValue = el.value.trim() !== '' && parseFloat(el.value) > 0;
         } else if (inputType === 'extra-amount') {
           const ex = (state.months[monthKey].extras || []).find(item => item.id === el.dataset.extraId);
           if (ex) {
@@ -1086,10 +1384,10 @@
           if (ex) ex.name = el.value;
         }
 
-        // Update this month's total immediately without losing focus
-        const totalEl = monthsContainer.querySelector(`[data-month-total="${monthKey}"]`);
-        if (totalEl) {
-          totalEl.textContent = formatCurrency(computeMonthTotal(monthKey));
+        // Update all month totals (in case default management fee changed)
+        for (const k of Object.keys(state.months)) {
+          const totalEl = monthsContainer.querySelector(`[data-month-total="${k}"]`);
+          if (totalEl) totalEl.textContent = formatCurrency(computeMonthTotal(k));
         }
 
         // If user starts entering amounts into a newer month, auto-collapse older months
@@ -1101,18 +1399,14 @@
               inputType,
               monthKey,
               tplId: el.dataset.tplId || '',
-              extraId: el.dataset.extraId || '',
-              selStart: el.selectionStart
+              extraId: el.dataset.extraId || ''
             };
             render();
-            // Restore focus seamlessly
-            const selector = activeInfo.tplId
-              ? `[data-input="${activeInfo.inputType}"][data-month="${activeInfo.monthKey}"][data-tpl-id="${activeInfo.tplId}"]`
-              : `[data-input="${activeInfo.inputType}"][data-month="${activeInfo.monthKey}"][data-extra-id="${activeInfo.extraId}"]`;
+            let selector = `[data-input="${activeInfo.inputType}"][data-month="${activeInfo.monthKey}"]`;
+            if (activeInfo.tplId) selector += `[data-tpl-id="${activeInfo.tplId}"]`;
+            if (activeInfo.extraId) selector += `[data-extra-id="${activeInfo.extraId}"]`;
             const restored = monthsContainer.querySelector(selector);
-            if (restored) {
-              restored.focus();
-            }
+            if (restored) restored.focus();
           }
         } else {
           saveState();
@@ -1137,6 +1431,18 @@
       });
 
       // Manage Modal Events
+      document.getElementById('mgmtEnabledToggle').addEventListener('change', (e) => {
+        state.managementFee.enabled = e.target.checked;
+        saveState();
+        render();
+      });
+
+      document.getElementById('mgmtAmountInput').addEventListener('input', (e) => {
+        state.managementFee.amount = e.target.value;
+        saveState();
+        render();
+      });
+
       document.getElementById('addCardForm').addEventListener('submit', (e) => {
         e.preventDefault();
         const nameEl = document.getElementById('newCardName');
@@ -1152,9 +1458,7 @@
           id: uid('card'),
           name,
           type: 'card',
-          billingDay: day,
-          cycleMonths: 1,
-          startMonth: getCurrentMonthKey()
+          billingDay: day
         });
         nameEl.value = '';
         dayEl.value = '';
@@ -1164,29 +1468,40 @@
         showToast(`已新增信用卡「${name}」`);
       });
 
+      document.getElementById('newUtilMonthsPicker').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-new-util-month]');
+        if (!btn) return;
+        const m = parseInt(btn.dataset.newUtilMonth, 10);
+        if (newUtilSelectedMonths.has(m)) {
+          newUtilSelectedMonths.delete(m);
+        } else {
+          newUtilSelectedMonths.add(m);
+        }
+        renderNewUtilMonthsPicker();
+      });
+
       document.getElementById('addUtilityForm').addEventListener('submit', (e) => {
         e.preventDefault();
         const nameEl = document.getElementById('newUtilName');
-        const cycleEl = document.getElementById('newUtilCycle');
-        const startEl = document.getElementById('newUtilStart');
         const name = nameEl.value.trim();
         if (!name) return;
-        const cycleMonths = Math.max(1, Math.min(24, parseInt(cycleEl.value, 10) || 1));
-        const startMonth = startEl.value || getCurrentMonthKey();
+        const dueMonths = [...newUtilSelectedMonths].sort((a, b) => a - b);
+        if (dueMonths.length === 0) {
+          showToast('請至少選擇一個交費月份');
+          return;
+        }
         state.templates.push({
           id: uid('util'),
           name,
           type: 'utility',
-          billingDay: '',
-          cycleMonths,
-          startMonth
+          dueMonths
         });
         nameEl.value = '';
-        cycleEl.value = '1';
+        newUtilSelectedMonths = new Set(ALL_MONTHS);
         saveState();
         renderManageModal();
         render();
-        showToast(`已新增固定開支「${name}」`);
+        showToast(`已新增定期開支「${name}」`);
       });
 
       document.getElementById('manageModal').addEventListener('change', (e) => {
@@ -1205,12 +1520,6 @@
             tpl.billingDay = String(num);
             el.value = tpl.billingDay;
           }
-        } else if (type === 'util-cycle') {
-          const num = Math.max(1, Math.min(24, parseInt(el.value, 10) || 1));
-          tpl.cycleMonths = num;
-          el.value = String(num);
-        } else if (type === 'util-start') {
-          if (el.value) tpl.startMonth = el.value;
         }
         saveState();
         renderManageModal();
@@ -1218,22 +1527,38 @@
       });
 
       document.getElementById('manageModal').addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-manage-action="delete-tpl"]');
+        const btn = e.target.closest('[data-manage-action]');
         if (!btn) return;
+        const action = btn.dataset.manageAction;
         const tplId = btn.dataset.tplId;
         const tpl = state.templates.find(t => t.id === tplId);
         if (!tpl) return;
-        openConfirm(
-          `刪除「${tpl.name}」？`,
-          '刪除後此項目將唔再喺各月份顯示。',
-          () => {
-            state.templates = state.templates.filter(t => t.id !== tplId);
-            saveState();
-            renderManageModal();
-            render();
-            showToast(`已刪除「${tpl.name}」`);
+
+        if (action === 'toggle-util-month') {
+          const m = parseInt(btn.dataset.monthNum, 10);
+          const list = new Set(tpl.dueMonths || []);
+          if (list.has(m)) {
+            list.delete(m);
+          } else {
+            list.add(m);
           }
-        );
+          tpl.dueMonths = [...list].sort((a, b) => a - b);
+          saveState();
+          renderManageModal();
+          render();
+        } else if (action === 'delete-tpl') {
+          openConfirm(
+            `刪除「${tpl.name}」？`,
+            '刪除後此項目將唔再喺各月份顯示。',
+            () => {
+              state.templates = state.templates.filter(t => t.id !== tplId);
+              saveState();
+              renderManageModal();
+              render();
+              showToast(`已刪除「${tpl.name}」`);
+            }
+          );
+        }
       });
 
       // Backup Modal Events
