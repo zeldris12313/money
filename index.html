@@ -48,6 +48,19 @@
     input[type="number"] {
       -moz-appearance: textfield;
     }
+    input[type="date"],
+    input[type="month"] {
+      -webkit-appearance: none;
+      appearance: none;
+      min-width: 0;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      display: block;
+    }
+    input[type="date"]::-webkit-date-and-time-value {
+      text-align: left;
+    }
     input[type="date"]::-webkit-calendar-picker-indicator,
     input[type="month"]::-webkit-calendar-picker-indicator {
       filter: invert(0.8);
@@ -101,24 +114,32 @@
       </div>
     </header>
 
-    <!-- Pinned Prepaid SIM Cards Panel -->
-    <section id="simSection" class="mt-4 rounded-3xl bg-surface-900 border border-slate-800 p-4 shadow-lg">
-      <div class="flex items-center justify-between gap-2 mb-3">
-        <div class="flex items-center gap-2">
-          <svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
-          </svg>
-          <h2 class="text-sm font-semibold text-white">儲值卡到期紀錄</h2>
-          <span class="text-[11px] text-slate-500">剩 1 個月轉紅</span>
-        </div>
-        <button id="btnAddSim" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700/80 text-xs font-medium text-sky-300 transition">
+    <!-- Pinned Prepaid SIM Cards Panel (Default Collapsed) -->
+    <section id="simSection" class="mt-4 rounded-3xl bg-surface-900 border border-slate-800 shadow-lg overflow-hidden transition">
+      <div class="px-4 py-3.5 flex items-center justify-between gap-2">
+        <button id="btnToggleSimSection" type="button" class="flex-1 min-w-0 flex items-center justify-between gap-2 text-left">
+          <div class="flex items-center gap-2 min-w-0">
+            <svg id="simChevron" class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+            </svg>
+            <svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
+            </svg>
+            <h2 class="text-sm font-semibold text-white truncate">儲值卡到期紀錄</h2>
+            <span id="simCountBadge" class="text-[11px] px-1.5 py-0.5 rounded-md bg-surface-800 text-slate-400 shrink-0"></span>
+          </div>
+          <span id="simSummaryBadge" class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border shrink-0"></span>
+        </button>
+        <button id="btnAddSim" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-surface-800 hover:bg-surface-700 border border-slate-700/80 text-xs font-medium text-sky-300 shrink-0 transition">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
           </svg>
           <span>新增</span>
         </button>
       </div>
-      <div id="simCardsList" class="space-y-2.5"></div>
+      <div id="simCardsBody" class="hidden px-4 pb-4 pt-1 border-t border-slate-800/70">
+        <div id="simCardsList" class="space-y-2.5 mt-2.5"></div>
+      </div>
     </section>
 
     <!-- Action Bar -->
@@ -315,6 +336,7 @@
       let pendingConfirmAction = null;
       let newUtilSelectedMonths = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
       const revealedSimPasswords = new Set();
+      let simSectionExpanded = false;
 
       function getCurrentMonthKey() {
         const now = new Date();
@@ -631,8 +653,45 @@
       }
 
       function renderSimCards() {
+        const sectionEl = document.getElementById('simSection');
+        const bodyEl = document.getElementById('simCardsBody');
+        const chevronEl = document.getElementById('simChevron');
+        const countEl = document.getElementById('simCountBadge');
+        const summaryEl = document.getElementById('simSummaryBadge');
         const listEl = document.getElementById('simCardsList');
         const cards = state.simCards || [];
+
+        const statuses = cards.map(sim => evaluateSimStatus(sim.expiryDate));
+        const urgentStatuses = statuses.filter(st => st.urgent);
+        const datedStatuses = statuses.filter(st => st.daysLeft !== null).sort((a, b) => a.daysLeft - b.daysLeft);
+        const hasUrgent = urgentStatuses.length > 0;
+
+        countEl.textContent = `${cards.length} 張`;
+
+        if (hasUrgent) {
+          sectionEl.className = 'mt-4 rounded-3xl bg-rose-950/45 border border-rose-500/80 shadow-lg shadow-rose-950/30 overflow-hidden transition';
+          const nearestUrgent = urgentStatuses.sort((a, b) => a.daysLeft - b.daysLeft)[0];
+          summaryEl.className = 'inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border shrink-0 bg-rose-500/25 text-rose-200 border-rose-500/50';
+          summaryEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>${escapeHtml(nearestUrgent.label)}`;
+        } else {
+          sectionEl.className = 'mt-4 rounded-3xl bg-surface-900 border border-slate-800 shadow-lg overflow-hidden transition';
+          if (datedStatuses.length > 0) {
+            summaryEl.className = 'inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border shrink-0 bg-sky-500/15 text-sky-300 border-sky-500/25';
+            summaryEl.textContent = `最近 ${datedStatuses[0].daysLeft} 日`;
+          } else {
+            summaryEl.className = 'inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border shrink-0 bg-surface-800 text-slate-400 border-slate-700';
+            summaryEl.textContent = '未設日期';
+          }
+        }
+
+        if (simSectionExpanded) {
+          bodyEl.classList.remove('hidden');
+          chevronEl.classList.add('rotate-90');
+        } else {
+          bodyEl.classList.add('hidden');
+          chevronEl.classList.remove('rotate-90');
+        }
+
         if (cards.length === 0) {
           listEl.innerHTML = `<p class="text-xs text-slate-500 py-1">未有儲值卡紀錄，按右上角「+ 新增」加入。</p>`;
           return;
@@ -676,7 +735,7 @@
               </div>
 
               <div class="grid grid-cols-2 gap-2">
-                <div>
+                <div class="min-w-0">
                   <label class="block text-[10px] ${status.urgent ? 'text-rose-200/80' : 'text-slate-400'} mb-1">電話號碼</label>
                   <input
                     type="tel"
@@ -688,7 +747,7 @@
                     class="w-full px-2.5 py-1.5 rounded-xl bg-surface-900/90 border ${inputBorderCls} font-mono text-xs text-white placeholder-slate-600 focus:outline-none transition"
                   />
                 </div>
-                <div>
+                <div class="min-w-0">
                   <label class="block text-[10px] ${status.urgent ? 'text-rose-200/80' : 'text-slate-400'} mb-1">密碼</label>
                   <div class="relative flex items-center">
                     <input
@@ -708,17 +767,19 @@
                     </button>
                   </div>
                 </div>
-                <div>
+              </div>
+              <div class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-2 mt-2">
+                <div class="min-w-0 overflow-hidden">
                   <label class="block text-[10px] ${status.urgent ? 'text-rose-200/80' : 'text-slate-400'} mb-1">下次到期日（年月日）</label>
                   <input
                     type="date"
                     value="${escapeHtml(sim.expiryDate || '')}"
                     data-sim-input="expiryDate"
                     data-sim-id="${sim.id}"
-                    class="w-full px-2.5 py-1.5 rounded-xl bg-surface-900/90 border ${inputBorderCls} text-xs text-white focus:outline-none transition"
+                    class="w-full min-w-0 max-w-full box-border px-2 py-1.5 rounded-xl bg-surface-900/90 border ${inputBorderCls} text-xs text-white focus:outline-none transition"
                   />
                 </div>
-                <div>
+                <div class="min-w-0">
                   <label class="block text-[10px] ${status.urgent ? 'text-rose-200/80' : 'text-slate-400'} mb-1">續期金額</label>
                   <div class="relative flex items-center">
                     <span class="absolute left-2.5 text-xs text-slate-500 pointer-events-none">$</span>
@@ -731,7 +792,7 @@
                       value="${escapeHtml(sim.amount !== undefined ? sim.amount : '')}"
                       data-sim-input="amount"
                       data-sim-id="${sim.id}"
-                      class="w-full pl-6 pr-2.5 py-1.5 rounded-xl bg-surface-900/90 border ${inputBorderCls} text-right font-mono text-xs text-white placeholder-slate-600 focus:outline-none transition"
+                      class="w-full min-w-0 pl-6 pr-2.5 py-1.5 rounded-xl bg-surface-900/90 border ${inputBorderCls} text-right font-mono text-xs text-white placeholder-slate-600 focus:outline-none transition"
                     />
                   </div>
                 </div>
@@ -1243,7 +1304,13 @@
       }
 
       // --- SIM Cards Events ---
+      document.getElementById('btnToggleSimSection').addEventListener('click', () => {
+        simSectionExpanded = !simSectionExpanded;
+        renderSimCards();
+      });
+
       document.getElementById('btnAddSim').addEventListener('click', () => {
+        simSectionExpanded = true;
         state.simCards.push({
           id: uid('sim'),
           platform: '',
