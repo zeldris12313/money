@@ -179,8 +179,26 @@
       </div>
 
       <div class="flex-1 overflow-y-auto px-5 py-4 space-y-6">
-        <!-- Management Fee (Independent Fixed Monthly) -->
+        <!-- Default Monthly Salary (Optional) -->
         <section>
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-teal-300">預設每月人工（可選）</h3>
+            <span class="text-[11px] text-slate-500">新增月份自動帶入，可逐月改</span>
+          </div>
+          <div class="p-3 rounded-2xl bg-surface-950/70 border border-slate-800 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-sm font-medium text-slate-100">預設人工</div>
+              <div class="text-[11px] text-slate-500">留空則每個月手動輸入實際人工</div>
+            </div>
+            <div class="relative flex items-center shrink-0">
+              <span class="absolute left-2.5 text-xs text-slate-500 pointer-events-none">$</span>
+              <input id="defaultSalaryInput" type="number" step="any" min="0" inputmode="decimal" placeholder="0" class="w-28 sm:w-32 pl-6 pr-2.5 py-2 rounded-xl bg-surface-900 border border-slate-700/80 focus:border-teal-500 text-right font-mono text-sm text-white placeholder-slate-600 focus:outline-none transition" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Management Fee (Independent Fixed Monthly) -->
+        <section class="pt-4 border-t border-slate-800/80">
           <div class="flex items-center justify-between mb-2.5">
             <h3 class="text-xs font-semibold uppercase tracking-wider text-violet-300">管理費（獨立每月定額）</h3>
             <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs text-slate-300">
@@ -396,8 +414,9 @@
       function createDefaultState() {
         const currentMonth = getCurrentMonthKey();
         return {
-          version: 2,
+          version: 3,
           updatedAt: Date.now(),
+          defaultSalary: '',
           managementFee: {
             enabled: true,
             amount: ''
@@ -448,6 +467,9 @@
             tpl.dueMonths = list.length > 0 ? list : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
           }
         });
+        if (s.defaultSalary === undefined || s.defaultSalary === null) {
+          s.defaultSalary = '';
+        }
         if (!s.managementFee || typeof s.managementFee !== 'object') {
           s.managementFee = { enabled: true, amount: '' };
         }
@@ -626,6 +648,28 @@
         return `<span class="text-[11px] px-1.5 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/25 font-mono">剩餘 ${formatCurrency(st.remaining)}</span>`;
       }
 
+      function getMonthSalaryRaw(monthKey) {
+        const mData = state.months[monthKey];
+        if (!mData) return '';
+        if (mData.salary !== undefined && mData.salary !== null) return mData.salary;
+        return state.defaultSalary || '';
+      }
+
+      function computeMonthSavings(monthKey) {
+        const raw = getMonthSalaryRaw(monthKey);
+        const salary = parseFloat(raw);
+        if (!Number.isFinite(salary) || salary <= 0) {
+          return { hasSalary: false, salary: 0, saved: 0 };
+        }
+        const total = computeMonthTotal(monthKey);
+        return { hasSalary: true, salary, saved: salary - total };
+      }
+
+      function formatSignedCurrency(num) {
+        if (num < 0) return '-' + formatCurrency(Math.abs(num));
+        return formatCurrency(num);
+      }
+
       function computeMonthTotal(monthKey) {
         const mData = state.months[monthKey];
         if (!mData) return 0;
@@ -670,6 +714,7 @@
           return;
         }
         state.months[monthKey] = {
+          salary: state.defaultSalary || '',
           amounts: {},
           tuitionAmounts: {},
           extras: [],
@@ -899,7 +944,13 @@
             ? mData.managementFeeOverride
             : (state.managementFee ? state.managementFee.amount : '');
 
+          const savings = computeMonthSavings(monthKey);
+          const salaryRaw = getMonthSalaryRaw(monthKey);
+
           if (isCollapsed) {
+            const collapsedSaveBadge = savings.hasSalary
+              ? `<span data-month-saved-pill="${monthKey}" class="text-[11px] font-mono px-2 py-0.5 rounded-full border ${savings.saved >= 0 ? 'bg-teal-500/15 text-teal-300 border-teal-500/25' : 'bg-rose-500/15 text-rose-300 border-rose-500/25'}">${savings.saved >= 0 ? '儲 ' + formatCurrency(savings.saved) : '超支 ' + formatCurrency(Math.abs(savings.saved))}</span>`
+              : '';
             return `
               <section data-month="${monthKey}" class="rounded-2xl bg-surface-900/80 hover:bg-surface-900 border border-slate-800/80 transition overflow-hidden">
                 <button type="button" data-action="toggle-month" data-month="${monthKey}" class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left">
@@ -907,9 +958,10 @@
                     <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
                     </svg>
-                    <span class="text-sm font-semibold text-slate-200">${formatMonthLabel(monthKey)}</span>
+                    <span class="text-sm font-semibold text-slate-200 shrink-0">${formatMonthLabel(monthKey)}</span>
+                    ${collapsedSaveBadge}
                   </div>
-                  <span data-month-total="${monthKey}" class="font-mono text-base font-semibold text-white tracking-tight">${formatCurrency(total)}</span>
+                  <span data-month-total="${monthKey}" class="font-mono text-base font-semibold text-white tracking-tight shrink-0">${formatCurrency(total)}</span>
                 </button>
               </section>
             `;
@@ -1079,6 +1131,33 @@
                 </div>
               </div>
 
+              <!-- Salary & Savings Strip -->
+              <div class="px-4 py-3 bg-surface-950/55 border-b border-slate-800/80 grid grid-cols-2 gap-3 items-center">
+                <div class="min-w-0">
+                  <label class="block text-[10px] uppercase tracking-wider text-teal-300/90 mb-1">本月人工</label>
+                  <div class="relative flex items-center">
+                    <span class="absolute left-2.5 text-xs text-slate-500 pointer-events-none">$</span>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      inputmode="decimal"
+                      placeholder="輸入人工"
+                      value="${escapeHtml(salaryRaw)}"
+                      data-input="salary-amount"
+                      data-month="${monthKey}"
+                      class="w-full min-w-0 pl-6 pr-2.5 py-1.5 rounded-xl bg-surface-900 border border-teal-500/35 focus:border-teal-400 text-right font-mono text-sm text-white placeholder-slate-600 focus:outline-none transition"
+                    />
+                  </div>
+                </div>
+                <div class="min-w-0 text-right">
+                  <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">本月儲到</div>
+                  <div data-month-saved="${monthKey}" class="font-mono text-base font-bold tracking-tight ${!savings.hasSalary ? 'text-slate-500' : (savings.saved >= 0 ? 'text-teal-300' : 'text-rose-400')}">
+                    ${savings.hasSalary ? formatSignedCurrency(savings.saved) : '—'}
+                  </div>
+                </div>
+              </div>
+
               <!-- Body -->
               <div class="px-4 py-3 space-y-4">
                 ${cards.length > 0 ? `
@@ -1180,6 +1259,7 @@
       }
 
       function renderManageModal() {
+        document.getElementById('defaultSalaryInput').value = state.defaultSalary || '';
         document.getElementById('mgmtEnabledToggle').checked = !!(state.managementFee && state.managementFee.enabled);
         document.getElementById('mgmtAmountInput').value = state.managementFee ? (state.managementFee.amount || '') : '';
 
@@ -1677,7 +1757,10 @@
 
         let enteredValue = false;
 
-        if (inputType === 'template-amount') {
+        if (inputType === 'salary-amount') {
+          state.months[monthKey].salary = el.value;
+          enteredValue = el.value.trim() !== '' && parseFloat(el.value) > 0;
+        } else if (inputType === 'template-amount') {
           const tplId = el.dataset.tplId;
           state.months[monthKey].amounts[tplId] = el.value;
           enteredValue = el.value.trim() !== '' && parseFloat(el.value) > 0;
@@ -1714,10 +1797,21 @@
           if (ex) ex.name = el.value;
         }
 
-        // Update all month totals (in case default management fee changed)
+        // Update all month totals & savings readouts
         for (const k of Object.keys(state.months)) {
           const totalEl = monthsContainer.querySelector(`[data-month-total="${k}"]`);
           if (totalEl) totalEl.textContent = formatCurrency(computeMonthTotal(k));
+          const sv = computeMonthSavings(k);
+          const savedEl = monthsContainer.querySelector(`[data-month-saved="${k}"]`);
+          if (savedEl) {
+            savedEl.textContent = sv.hasSalary ? formatSignedCurrency(sv.saved) : '—';
+            savedEl.className = 'font-mono text-base font-bold tracking-tight ' + (!sv.hasSalary ? 'text-slate-500' : (sv.saved >= 0 ? 'text-teal-300' : 'text-rose-400'));
+          }
+          const pillEl = monthsContainer.querySelector(`[data-month-saved-pill="${k}"]`);
+          if (pillEl && sv.hasSalary) {
+            pillEl.textContent = sv.saved >= 0 ? '儲 ' + formatCurrency(sv.saved) : '超支 ' + formatCurrency(Math.abs(sv.saved));
+            pillEl.className = 'text-[11px] font-mono px-2 py-0.5 rounded-full border ' + (sv.saved >= 0 ? 'bg-teal-500/15 text-teal-300 border-teal-500/25' : 'bg-rose-500/15 text-rose-300 border-rose-500/25');
+          }
         }
 
         // If user starts entering amounts into a newer month, auto-collapse older months
@@ -1763,6 +1857,12 @@
       });
 
       // Manage Modal Events
+      document.getElementById('defaultSalaryInput').addEventListener('input', (e) => {
+        state.defaultSalary = e.target.value;
+        saveState();
+        render();
+      });
+
       document.getElementById('mgmtEnabledToggle').addEventListener('change', (e) => {
         state.managementFee.enabled = e.target.checked;
         saveState();
